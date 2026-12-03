@@ -1,8 +1,10 @@
 // ESTRESSE: aumenta a carga além do esperado (até 200 usuários) para descobrir onde a API começa a degradar.
+import { ESTATISTICAS } from '../lib/config.js';
 import { prepararMassa, jornadaDeCompra } from '../lib/jornada.js';
 import { gerarResumo } from '../lib/resumo.js';
 
 export const options = {
+  summaryTrendStats: ESTATISTICAS,
   stages: [
     { duration: '1m', target: 50 },
     { duration: '1m', target: 100 },

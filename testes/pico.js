@@ -1,8 +1,10 @@
 // PICO (spike): de 5 para 150 usuários em 10 segundos, como numa promoção relâmpago.
+import { ESTATISTICAS } from '../lib/config.js';
 import { prepararMassa, jornadaDeCompra } from '../lib/jornada.js';
 import { gerarResumo } from '../lib/resumo.js';
 
 export const options = {
+  summaryTrendStats: ESTATISTICAS,
   stages: [
     { duration: '20s', target: 5 },
     { duration: '10s', target: 150 }, // pico repentino

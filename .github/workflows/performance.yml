@@ -1,0 +1,82 @@
+name: Testes de performance (k6)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Qual teste executar além do smoke'
+        type: choice
+        options: [carga, estresse, pico]
+        default: carga
+  schedule:
+    - cron: '0 12 * * 1' # toda segunda, 09h (Brasília)
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  performance:
+    name: Executar k6
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TESTE: ${{ github.event.inputs.teste || 'carga' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Subir a API ServeRest local
+        run: |
+          npx --yes serverest@latest --nodoc &
+          npx --yes wait-on http://localhost:3000/usuarios --timeout 60000
+
+      - uses: grafana/setup-k6-action@v1
+
+      - name: Smoke (1 usuário)
+        run: mkdir -p relatorio && k6 run testes/smoke.js
+
+      - name: ${{ env.TESTE }}
+        env:
+          K6_WEB_DASHBOARD: 'true'
+          K6_WEB_DASHBOARD_EXPORT: relatorio/${{ env.TESTE }}.html
+        run: k6 run testes/${{ env.TESTE }}.js
+
+      - name: Gerar página do relatório
+        if: always()
+        run: node scripts/gerar-pagina.mjs
+
+      - name: Guardar relatório
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-k6
+          path: relatorio/
+
+      - name: Preparar relatório para o GitHub Pages
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: relatorio/
+
+  publicar-relatorio:
+    name: Publicar relatório
+    needs: performance
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
